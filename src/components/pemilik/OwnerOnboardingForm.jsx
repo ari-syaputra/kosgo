@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Building2, MapPin, Wallet, DoorOpen } from 'lucide-react';
+import { Building2, Wallet, DoorOpen } from 'lucide-react';
+import PropertyLocationPicker from '@/components/map/PropertyLocationPicker';
 
 const INITIAL_FORM = {
   name: '',
@@ -14,6 +15,8 @@ const INITIAL_FORM = {
   availableRooms: '1',
   description: '',
   mapsLink: '',
+  latitude: null,
+  longitude: null,
 };
 
 const inputClassName =
@@ -52,9 +55,8 @@ export default function OwnerOnboardingForm() {
         throw new Error(result.error || 'Kost gagal didaftarkan.');
       }
 
-      await update();
+      await update({});
       router.replace('/dashboard/pemilik');
-      router.refresh();
     } catch (submitError) {
       setError(submitError.message || 'Kost gagal didaftarkan. Silakan coba lagi.');
       setIsSaving(false);
@@ -108,22 +110,10 @@ export default function OwnerOnboardingForm() {
         </label>
       </div>
 
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold text-slate-700">Alamat lengkap</span>
-        <span className="relative block">
-          <MapPin className="absolute left-3.5 top-4 h-4 w-4 text-slate-400" />
-          <textarea
-            name="address"
-            value={form.address}
-            onChange={updateForm}
-            required
-            rows={3}
-            maxLength={2000}
-            placeholder="Jalan, kelurahan, kecamatan, dan patokan"
-            className={`${inputClassName} resize-y pl-10`}
-          />
-        </span>
-      </label>
+      <PropertyLocationPicker
+        value={form}
+        onChange={(location) => setForm((current) => ({ ...current, ...location }))}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
@@ -174,21 +164,8 @@ export default function OwnerOnboardingForm() {
         />
       </label>
 
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold text-slate-700">Tautan Google Maps (opsional)</span>
-        <input
-          name="mapsLink"
-          type="url"
-          value={form.mapsLink}
-          onChange={updateForm}
-          maxLength={2000}
-          placeholder="https://maps.google.com/..."
-          className={inputClassName}
-        />
-      </label>
-
       <p className="rounded-xl bg-emerald-50 px-4 py-3 text-xs leading-relaxed text-emerald-800">
-        Kost akan ditinjau sebelum ditampilkan kepada pencari. Setelah mendaftar, menu dashboard pemilik akan aktif.
+        Data ini membuat properti awal Anda di dashboard. Foto kamar dan detail lainnya bisa dilengkapi setelah masuk.
       </p>
 
       <button
@@ -196,7 +173,7 @@ export default function OwnerOnboardingForm() {
         disabled={isSaving}
         className="w-full rounded-xl bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isSaving ? 'Mendaftarkan kost...' : 'Daftarkan kost'}
+        {isSaving ? 'Mendaftarkan kost...' : 'Daftarkan kost & buka dashboard'}
       </button>
     </form>
   );

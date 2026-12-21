@@ -9,7 +9,6 @@ datasource db {
 
 enum Role {
   PENGGUNA_UMUM
-  PEMILIK
   ADMIN_KOS
 }
 
@@ -32,6 +31,22 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum PropertyInteractionType {
+  VIEW
+  CONTACT_OWNER
+  BOOKING_SUBMITTED
+}
+
+enum TenantStatus {
+  ACTIVE
+  MOVED_OUT
+}
+
+enum RentPaymentStatus {
+  DUE
+  PAID
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -46,6 +61,8 @@ model User {
   properties    Property[]
   bookings      Booking[]
   reports       Report[]
+  interactions  PropertyInteraction[]
+  managedTenants Tenant[]             @relation("TenantOwner")
   seekerProfile SeekerProfile?
   ownerProfile  OwnerProfile?
 
@@ -82,6 +99,9 @@ model Property {
   description        String?            @db.Text
   address            String             @db.Text
   city               String
+  contactName        String?
+  contactPhone       String?
+  facilities         Json?
   mapsLink           String?            @db.Text
   latitude           Float?
   longitude          Float?
@@ -98,6 +118,8 @@ verificationStatus VerificationStatus @default(APPROVED)
   rooms    Room[]
   bookings Booking[]
   reports  Report[]
+  interactions PropertyInteraction[]
+  tenants Tenant[]
 
   @@index([ownerId])
   @@index([ownerId, verificationStatus])
@@ -109,6 +131,7 @@ model PropertyImage {
   id         String   @id @default(cuid())
   propertyId String
   url        String   @db.Text
+  cloudinaryPublicId String? @unique
   sortOrder  Int      @default(0)
   createdAt  DateTime @default(now())
 
@@ -122,20 +145,96 @@ model Room {
   propertyId     String
   name           String
   description    String?  @db.Text
+  capacity       Int      @default(1)
+  facilities     Json?
   price          Int
   availableRooms Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  images   RoomImage[]
+  bookings Booking[]
 
   @@index([propertyId])
+}
+
+model RoomImage {
+  id                 String   @id @default(cuid())
+  roomId             String
+  url                String   @db.Text
+  cloudinaryPublicId String?  @unique
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, sortOrder])
+}
+
+model PropertyInteraction {
+  id         String                  @id @default(cuid())
+  propertyId String
+  userId     String?
+  type       PropertyInteractionType
+  createdAt  DateTime                @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, createdAt])
+  @@index([propertyId, type, createdAt])
+}
+
+model Tenant {
+  id            String       @id @default(cuid())
+  bookingId     String?      @unique
+  ownerId       String
+  propertyId    String
+  fullName      String
+  phone         String
+  email         String?
+  roomName      String?
+  monthlyRent   Int
+  moveInDate    DateTime
+  paymentDueDay Int          @default(1)
+  status        TenantStatus @default(ACTIVE)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  owner    User         @relation("TenantOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  property Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  booking  Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  payments RentPayment[]
+
+  @@index([ownerId, status])
+  @@index([propertyId, status])
+}
+
+model RentPayment {
+  id        String            @id @default(cuid())
+  tenantId  String
+  period    String
+  amount    Int
+  dueDate   DateTime
+  status    RentPaymentStatus @default(DUE)
+  paidAt    DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+  @@index([status, dueDate])
 }
 
 model Booking {
   id              String        @id @default(cuid())
   userId          String
   propertyId      String
+  fullName        String?
+  phone           String?       @db.VarChar(32)
+  durationMonths  Int           @default(1)
   startDate       DateTime
   status          BookingStatus @default(PENDING)
   rejectionReason String?       @db.Text
@@ -144,10 +243,19 @@ model Booking {
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  room     Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  tenant   Tenant?
+
+  roomId                 String?
+  roomName               String?
+  roomPrice              Int?
+  roomImages             Json?
+  availableRoomsAtBooking Int?
 
   @@index([userId])
   @@index([userId, status])
   @@index([propertyId])
+  @@index([roomId])
   @@index([status])
 }
 

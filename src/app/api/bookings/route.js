@@ -87,6 +87,7 @@ export async function POST(req) {
 
     const body = await req.json();
     const propertyId = String(body.propertyId || body.kostId || '').trim();
+    const roomId = String(body.roomId || '').trim();
     const rawDate = body.startDate || body.checkInDate;
 
     if (!propertyId || !rawDate) {
@@ -104,9 +105,33 @@ export async function POST(req) {
       );
     }
 
+    const fullName = String(body.fullName || session.user.name || '').trim();
+    const phone = String(body.whatsapp || body.phone || session.user.phone || '').trim();
+    const durationMonths = Number(body.durationMonths || 1);
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (
+      fullName.length < 2 ||
+      fullName.length > 191 ||
+      !/^\+?[0-9\s()-]+$/.test(phone) ||
+      phoneDigits.length < 8 ||
+      phoneDigits.length > 15 ||
+      ![1, 3, 6, 12].includes(durationMonths)
+    ) {
+      return NextResponse.json(
+        { error: 'Nama, nomor WhatsApp, atau durasi sewa tidak valid.' },
+        { status: 400 }
+      );
+    }
+
     const property = await prisma.property.findUnique({
       where: { id: propertyId },
-      select: { id: true, title: true, availableRooms: true },
+      select: {
+        id: true,
+        title: true,
+        availableRooms: true,
+        price: true,
+        rooms: { select: { id: true } },
+      },
     });
 
     if (!property) {
@@ -116,7 +141,44 @@ export async function POST(req) {
       );
     }
 
-    if (typeof property.availableRooms === 'number' && property.availableRooms <= 0) {
+    if (property.rooms.length > 0 && !roomId) {
+      return NextResponse.json(
+        { error: 'Silakan pilih tipe kamar terlebih dahulu.' },
+        { status: 400 }
+      );
+    }
+
+    const selectedRoom = roomId
+      ? await prisma.room.findFirst({
+          where: { id: roomId, propertyId },
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            availableRooms: true,
+            images: {
+              select: { url: true },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        })
+      : null;
+
+    if (roomId && !selectedRoom) {
+      return NextResponse.json(
+        { error: 'Tipe kamar tidak ditemukan untuk properti ini.' },
+        { status: 404 }
+      );
+    }
+
+    if (selectedRoom && selectedRoom.availableRooms <= 0) {
+      return NextResponse.json(
+        { error: 'Tipe kamar yang dipilih sudah penuh.' },
+        { status: 409 }
+      );
+    }
+
+    if (!selectedRoom && typeof property.availableRooms === 'number' && property.availableRooms <= 0) {
       return NextResponse.json(
         { error: 'Kamar pada properti ini sudah penuh.' },
         { status: 409 }
@@ -127,6 +189,14 @@ export async function POST(req) {
       data: {
         userId: session.user.id,
         propertyId: property.id,
+        roomId: selectedRoom?.id || null,
+        roomName: selectedRoom?.name || null,
+        roomPrice: selectedRoom?.price ?? null,
+        roomImages: selectedRoom ? selectedRoom.images.map((image) => image.url) : undefined,
+        availableRoomsAtBooking: selectedRoom?.availableRooms ?? null,
+        fullName,
+        phone,
+        durationMonths,
         startDate,
         status: 'PENDING',
       },
@@ -135,6 +205,16 @@ export async function POST(req) {
           select: { id: true, title: true },
         },
       },
+    });
+
+    await prisma.propertyInteraction.create({
+      data: {
+        propertyId: property.id,
+        userId: session.user.id,
+        type: 'BOOKING_SUBMITTED',
+      },
+    }).catch((error) => {
+      console.error('Gagal mencatat interaksi booking:', error);
     });
 
     return NextResponse.json(

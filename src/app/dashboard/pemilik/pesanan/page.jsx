@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import {
-  ArrowLeft,
   ClipboardList,
   Check,
   X,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { auth } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+import { decideBooking } from '@/lib/booking-decision';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +57,8 @@ export default async function KelolaPesananPage({ searchParams }) {
 
   const resolvedParams = await searchParams;
   const activeFilter = resolvedParams?.status || 'ALL';
+  const actionError = resolvedParams?.error;
+  const actionNotice = resolvedParams?.notice;
 
   const bookings = await getOwnerBookings(session.user.id);
 
@@ -80,32 +82,35 @@ export default async function KelolaPesananPage({ searchParams }) {
 
     const bookingId = String(formData.get('bookingId') || '').trim();
     const nextStatus = String(formData.get('nextStatus') || '').toUpperCase();
+    const rejectionReason = String(formData.get('rejectionReason') || '');
 
     if (!bookingId || !['APPROVED', 'REJECTED'].includes(nextStatus)) {
-      return;
+      redirect('/dashboard/pemilik/pesanan?error=invalid');
     }
 
-    const target = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        property: {
-          select: { ownerId: true },
-        },
-      },
+    const result = await decideBooking({
+      bookingId,
+      ownerId: currentSession.user.id,
+      status: nextStatus,
+      rejectionReason,
     });
 
-    if (!target || target.property?.ownerId !== currentSession.user.id) {
-      return;
+    if (result.error) {
+      const errorKey = result.error.includes('wajib')
+        ? 'reason'
+        : result.error.includes('kamar kosong')
+          ? 'stock'
+          : result.error.toLowerCase().includes('harga')
+            ? 'price'
+            : 'processed';
+      redirect(`/dashboard/pemilik/pesanan?error=${errorKey}`);
     }
-
-    await prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: nextStatus },
-    });
 
     revalidatePath('/dashboard/pemilik/pesanan');
     revalidatePath('/dashboard/pemilik');
+    revalidatePath('/dashboard/pemilik/penghuni');
     revalidatePath('/dashboard/pengguna/booking');
+    redirect('/dashboard/pemilik/pesanan?notice=updated');
   }
 
   const getStatusMeta = (status) => {
@@ -137,15 +142,7 @@ export default async function KelolaPesananPage({ searchParams }) {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <Link
-          href="/dashboard/pemilik"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span>Kembali ke dashboard</span>
-        </Link>
-
-        <header className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
               Manajemen Sewa
@@ -164,6 +161,24 @@ export default async function KelolaPesananPage({ searchParams }) {
           </div>
         </header>
       </div>
+
+      {(actionError || actionNotice) && (
+        <p
+          role="status"
+          className={`rounded-lg border px-4 py-3 text-sm font-medium ${
+            actionError
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {actionError === 'reason' && 'Tuliskan alasan sebelum menolak pesanan.'}
+          {actionError === 'stock' && 'Kamar kosong sudah habis; pesanan belum disetujui.'}
+          {actionError === 'price' && 'Harga properti belum diatur; pesanan belum disetujui dan tagihan belum dibuat.'}
+          {actionError === 'processed' && 'Pesanan sudah diproses atau tidak ditemukan.'}
+          {actionError === 'invalid' && 'Data pesanan tidak valid.'}
+          {actionNotice === 'updated' && 'Status pesanan berhasil diperbarui.'}
+        </p>
+      )}
 
       {/* Filter Tab */}
       <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +243,7 @@ export default async function KelolaPesananPage({ searchParams }) {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900">
                       <User className="h-4 w-4 text-emerald-600" />
-                      <span>{booking.user?.name || 'Calon Penyewa'}</span>
+                      <span>{booking.fullName || booking.user?.name || 'Calon Penyewa'}</span>
                     </span>
 
                     <span
@@ -248,12 +263,12 @@ export default async function KelolaPesananPage({ searchParams }) {
                       <Calendar className="h-3.5 w-3.5 text-slate-400" />
                       <span>Rencana masuk: {checkInText}</span>
                     </span>
+                    <span>Durasi: {booking.durationMonths || 1} bulan</span>
                   </div>
 
-                  {booking.user?.email && (
+                  {(booking.user?.email || booking.phone || booking.user?.phone) && (
                     <p className="text-xs text-slate-400">
-                      Kontak: {booking.user.email}
-                      {booking.user?.phone ? ` • ${booking.user.phone}` : ''}
+                      Kontak: {[booking.phone || booking.user?.phone, booking.user?.email].filter(Boolean).join(' · ')}
                     </p>
                   )}
                 </div>
@@ -270,7 +285,7 @@ export default async function KelolaPesananPage({ searchParams }) {
 
                   {booking.status === 'PENDING' && (
                     <div className="flex items-center gap-2">
-                      <form action={updateBookingStatus}>
+                      <form action={updateBookingStatus} className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
                         <input
                           type="hidden"
                           name="bookingId"
@@ -301,9 +316,20 @@ export default async function KelolaPesananPage({ searchParams }) {
                           name="nextStatus"
                           value="REJECTED"
                         />
+                        <label className="min-w-52 flex-1 text-[11px] font-semibold text-slate-600">
+                          Alasan penolakan
+                          <textarea
+                            name="rejectionReason"
+                            required
+                            maxLength={600}
+                            rows={2}
+                            placeholder="Contoh: kamar sudah terisi"
+                            className="mt-1 block w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                          />
+                        </label>
                         <button
                           type="submit"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
+                          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                           <span>Tolak</span>

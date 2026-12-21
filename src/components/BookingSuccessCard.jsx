@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   CheckCircle2,
   Check,
@@ -123,6 +124,40 @@ export default function BookingSuccessCard({
               {booking.kostTitle || '-'}
             </span>
           </div>
+
+          {booking.roomName && (
+            <div className="space-y-2 border-y border-slate-200/70 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">Tipe kamar</span>
+                <span className="font-semibold text-slate-900 text-right">
+                  {booking.roomName}
+                </span>
+              </div>
+              {Array.isArray(booking.roomImages) && booking.roomImages.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto">
+                  {booking.roomImages.map((image, index) => (
+                    <Image
+                      key={`${image}-${index}`}
+                      src={image}
+                      alt={`Foto ${booking.roomName} ${index + 1}`}
+                      width={80}
+                      height={56}
+                      sizes="80px"
+                      className="h-14 w-20 shrink-0 rounded-lg object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+              <p className="text-right font-semibold text-emerald-700">
+                Rp {Number(booking.roomPrice || 0).toLocaleString('id-ID')} / bulan
+              </p>
+              {booking.availableRoomsAtBooking !== null && booking.availableRoomsAtBooking !== undefined && (
+                <p className="text-right text-[11px] text-slate-500">
+                  Tersedia saat dipesan: {booking.availableRoomsAtBooking} kamar
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-slate-500">

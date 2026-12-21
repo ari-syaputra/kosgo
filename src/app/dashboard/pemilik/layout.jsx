@@ -2,9 +2,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import {
-    Home,
-    Building2,
-    ClipboardList,
     LogOut,
     Bell,
     ChevronDown,
@@ -15,20 +12,7 @@ import {
 } from 'lucide-react';
 import { auth, signOut } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-
-const ADMIN_KOS_MENUS = [
-    { label: 'Dashboard', href: '/dashboard/pemilik', icon: Home },
-    {
-        label: 'Kelola / Tambah Properti',
-        href: '/dashboard/pemilik/tambah-kos',
-        icon: Building2,
-    },
-    {
-        label: 'Kelola Pesanan Masuk',
-        href: '/dashboard/pemilik/pesanan',
-        icon: ClipboardList,
-    },
-];
+import AdminKosNav from '@/components/pemilik/AdminKosNav';
 
 export default async function PemilikLayout({ children }) {
     const session = await auth();
@@ -57,28 +41,17 @@ export default async function PemilikLayout({ children }) {
     return (
         <div
             id="pemilik-shell"
-            className="fixed inset-0 flex overflow-hidden bg-slate-50 text-slate-900"
+            className="fixed inset-0 flex overflow-hidden bg-[#f4f7f5] text-slate-900"
         >
-            {/* Style penanda menu aktif agar tetap menempel meski input form diketik */}
-            <style>{`
-        [data-nav-item][data-active="true"] {
-          background-color: rgba(255, 255, 255, 0.2);
-          color: #ffffff;
-          font-weight: 700;
-          box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-          outline: 1px solid rgba(255, 255, 255, 0.15);
-        }
-      `}</style>
-
             {/* Sidebar Desktop (Laptop & PC) */}
-            <aside className="hidden lg:flex w-64 h-full shrink-0 overflow-hidden bg-gradient-to-b from-[#062c1e] via-[#063b28] to-[#059669] text-white flex-col justify-between p-4 shadow-md">
+            <aside className="hidden lg:flex w-56 h-full shrink-0 overflow-hidden bg-[#123b2d] text-white flex-col justify-between p-4 shadow-md">
                 <div className="space-y-6">
                     <div className="border-b border-white/15 pb-4">
                         <Link
                             href="/dashboard/pemilik"
                             className="flex items-center gap-2.5"
                         >
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-xs">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white p-1 shadow-xs">
                                 <Image
                                     src="/images/logo.png"
                                     alt="Logo KosGo"
@@ -94,23 +67,7 @@ export default async function PemilikLayout({ children }) {
                         </Link>
                     </div>
 
-                    <nav className="space-y-1.5" aria-label="Menu Admin Kos">
-                        {ADMIN_KOS_MENUS.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    data-nav-item
-                                    data-href={item.href}
-                                    className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-white/85 hover:bg-white/15 hover:text-white transition select-none"
-                                >
-                                    <Icon className="w-4 h-4 shrink-0 text-white" />
-                                    <span className="truncate">{item.label}</span>
-                                </Link>
-                            );
-                        })}
-                    </nav>
+                    <AdminKosNav />
                 </div>
 
                 <form
@@ -131,7 +88,7 @@ export default async function PemilikLayout({ children }) {
 
             {/* Area Kanan: Top Navbar + Konten Utama */}
             <div className="flex-1 min-w-0 h-full overflow-y-auto flex flex-col">
-                <header className="sticky top-0 z-30 h-14 sm:h-16 shrink-0 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2">
+                <header className="sticky top-0 z-30 h-14 sm:h-16 shrink-0 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2">
                     {/* Tombol Buka Menu di Mobile & Tablet */}
                     <div className="flex items-center gap-2.5 lg:hidden">
                         <a
@@ -229,7 +186,7 @@ export default async function PemilikLayout({ children }) {
                     </div>
                 </header>
 
-                <main className="flex-1 p-3.5 sm:p-5 lg:p-6">
+                <main className="flex-1 p-3.5 sm:p-5 lg:px-7 lg:py-5">
                     {children}
                 </main>
             </div>
@@ -244,7 +201,7 @@ export default async function PemilikLayout({ children }) {
                     aria-label="Tutup menu navigasi"
                     className="fixed inset-0 bg-slate-950/50"
                 />
-                <aside className="relative z-10 w-72 max-w-[82vw] h-full overflow-y-auto bg-gradient-to-b from-[#062c1e] via-[#063b28] to-[#059669] text-white flex flex-col justify-between p-4 shadow-xl">
+                        <aside className="relative z-10 w-72 max-w-[82vw] h-full overflow-y-auto bg-[#123b2d] text-white flex flex-col justify-between p-4 shadow-xl">
                     <div className="space-y-6">
                         <div className="flex items-center justify-between border-b border-white/15 pb-4">
                             <Link
@@ -275,23 +232,7 @@ export default async function PemilikLayout({ children }) {
                             </a>
                         </div>
 
-                        <nav className="space-y-1.5" aria-label="Menu Admin Kos Mobile">
-                            {ADMIN_KOS_MENUS.map((item) => {
-                                const Icon = item.icon;
-                                return (
-                                    <Link
-                                        key={item.href}
-                                        href={item.href}
-                                        data-nav-item
-                                        data-href={item.href}
-                                        className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold text-white/85 hover:bg-white/15 hover:text-white transition select-none"
-                                    >
-                                        <Icon className="w-4 h-4 shrink-0 text-white" />
-                                        <span>{item.label}</span>
-                                    </Link>
-                                );
-                            })}
-                        </nav>
+                        <AdminKosNav />
                     </div>
 
                     <form
@@ -311,50 +252,6 @@ export default async function PemilikLayout({ children }) {
                 </aside>
             </div>
 
-            {/* Sinkronisasi penanda aktif berdasarkan URL & klik menu */}
-            <script
-                dangerouslySetInnerHTML={{
-                    __html: `
-            (function () {
-              function syncActiveNav() {
-                var rawPath = window.location.pathname || '/dashboard/pemilik';
-                var cleanPath = rawPath.replace(/\\/+$/, '');
-                var activeHref = '/dashboard/pemilik';
-
-if (
-  cleanPath.startsWith('/dashboard/pemilik/tambah-kos') ||
-  /\/dashboard\/pemilik\/[^/]+\/edit$/.test(cleanPath)
-) {
-  activeHref = '/dashboard/pemilik/tambah-kos';
-} else if (cleanPath.startsWith('/dashboard/pemilik/pesanan')) {
-  activeHref = '/dashboard/pemilik/pesanan';
-}
-
-                var items = document.querySelectorAll('[data-nav-item]');
-                for (var i = 0; i < items.length; i++) {
-                  var el = items[i];
-                  if (el.getAttribute('data-href') === activeHref) {
-                    el.setAttribute('data-active', 'true');
-                  } else {
-                    el.removeAttribute('data-active');
-                  }
-                }
-              }
-
-              syncActiveNav();
-              window.addEventListener('popstate', syncActiveNav);
-              window.addEventListener('hashchange', syncActiveNav);
-              document.addEventListener('click', function (e) {
-                var link = e.target && e.target.closest ? e.target.closest('[data-nav-item]') : null;
-                if (link) {
-                  setTimeout(syncActiveNav, 0);
-                  setTimeout(syncActiveNav, 120);
-                }
-              });
-            })();
-          `,
-                }}
-            />
         </div>
     );
 }

@@ -30,6 +30,7 @@ export default function KostInfoCard({
   fallbackPrice = 850000,
   priceLabel = 'Mulai Dari',
   availableRooms = 0,
+  distanceKm,
   photos = [],
   ctaHref = '/login',
   ctaLabel = 'Pesan',
@@ -54,7 +55,7 @@ export default function KostInfoCard({
     <article className="rounded-3xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs flex flex-col justify-between">
       <div>
         {/* Foto Cover & Tombol Galeri */}
-        <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden group">
+        <div className="relative aspect-16/10 bg-slate-100 overflow-hidden group">
           <img
             src={coverImage}
             alt={title}
@@ -123,6 +124,15 @@ export default function KostInfoCard({
             <p className="text-[11px] text-slate-500 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
               <span className="truncate">{location}</span>
+            </p>
+          )}
+
+          {Number.isFinite(distanceKm) && (
+            <p className="flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              {distanceKm < 1
+                ? `${Math.round(distanceKm * 1000)} m dari Anda`
+                : `${distanceKm.toFixed(1)} km dari Anda`}
             </p>
           )}
         </div>

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Plus, Trash2 } from 'lucide-react';
 import ImageUploader from '@/components/upload/ImageUploader';
 import SuccessNotificationCard from '@/components/SuccessNotificationCard';
+import PropertyLocationPicker from '@/components/map/PropertyLocationPicker';
 
 const PROPERTY_TYPES = [
   ['PUTRA', 'Kos Putra'],
@@ -37,6 +38,7 @@ const EMPTY_ROOM = {
   capacity: '1',
   availableCount: '1',
   facilities: [],
+  images: [],
 };
 
 function getInitialRooms(property) {
@@ -48,6 +50,9 @@ function getInitialRooms(property) {
     capacity: String(room.capacity),
     availableCount: String(room.availableCount),
     facilities: Array.isArray(room.facilities) ? room.facilities : [],
+    images: room.images
+      ?.filter((image) => image.cloudinaryPublicId)
+      .map((image) => ({ url: image.url, publicId: image.cloudinaryPublicId })) || [],
   }));
 }
 
@@ -73,9 +78,14 @@ export default function PropertyForm({ initialProperty = null }) {
     city: initialProperty?.city || '',
     address: initialProperty?.address || '',
     description: initialProperty?.description || '',
-    facilities: initialProperty?.facilities
-      ? initialProperty.facilities.split(',').map((item) => item.trim()).filter(Boolean)
-      : [],
+    facilities: Array.isArray(initialProperty?.facilities)
+      ? initialProperty.facilities
+      : initialProperty?.facilities
+        ? initialProperty.facilities.split(',').map((item) => item.trim()).filter(Boolean)
+        : [],
+    latitude: initialProperty?.latitude ?? null,
+    longitude: initialProperty?.longitude ?? null,
+    mapsLink: initialProperty?.mapsLink || '',
   });
   const [rooms, setRooms] = useState(() => getInitialRooms(initialProperty));
   const [images, setImages] = useState(
@@ -106,7 +116,9 @@ export default function PropertyForm({ initialProperty = null }) {
   const updateRoom = (index, key, value) => {
     setRooms((current) =>
       current.map((room, roomIndex) =>
-        roomIndex === index ? { ...room, [key]: value } : room
+        roomIndex === index
+          ? { ...room, [key]: typeof value === 'function' ? value(room[key]) : value }
+          : room
       )
     );
   };
@@ -176,7 +188,7 @@ export default function PropertyForm({ initialProperty = null }) {
             <h2 className="text-lg font-bold text-slate-900">Informasi kos</h2>
             <p className="mt-1 text-sm text-slate-500">Masukkan informasi utama properti Anda.</p>
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <TextField
               label="Nama kos"
               name="title"
@@ -218,25 +230,16 @@ export default function PropertyForm({ initialProperty = null }) {
               maxLength={32}
               placeholder="Contoh: 081234567890"
             />
-            <TextField
-              label="Kota / kabupaten"
-              name="city"
-              value={form.city}
-              onChange={updateForm}
-              required
-              maxLength={100}
-              placeholder="Contoh: Bandung"
-            />
-            <TextField
-              label="Alamat lengkap"
-              name="address"
-              value={form.address}
-              onChange={updateForm}
-              required
-              maxLength={191}
-              placeholder="Jalan, nomor, kelurahan, kecamatan"
-            />
-            <label className="block sm:col-span-2">
+            <div className="sm:col-span-2 lg:col-span-3">
+              <PropertyLocationPicker
+                value={form}
+                onChange={(location) => setForm((current) => ({ ...current, ...location }))}
+              />
+              {form.city && (
+                <p className="mt-1.5 text-xs text-slate-500">Kota/kabupaten: {form.city}</p>
+              )}
+            </div>
+            <label className="block sm:col-span-2 lg:col-span-3">
               <span className="mb-1.5 block text-sm font-semibold text-slate-700">Deskripsi</span>
               <textarea
                 name="description"
@@ -318,7 +321,7 @@ export default function PropertyForm({ initialProperty = null }) {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <TextField
                     label="Nama / nomor kamar"
                     value={room.roomNumber}
@@ -383,6 +386,16 @@ export default function PropertyForm({ initialProperty = null }) {
                       </label>
                     ))}
                   </div>
+                </div>
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <p className="mb-2 text-sm font-semibold text-slate-700">Foto tipe kamar</p>
+                  <p className="mb-3 text-xs text-slate-500">Tambahkan beberapa foto interior untuk tipe kamar ini.</p>
+                  <ImageUploader
+                    images={room.images || []}
+                    onImagesChange={(nextImages) => updateRoom(index, 'images', nextImages)}
+                    onUploadingChange={setIsUploading}
+                    disabled={isSaving}
+                  />
                 </div>
               </fieldset>
             ))}

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import prisma from '@/lib/prisma';
+import { decideBooking } from '@/lib/booking-decision';
 
 const OWNER_ROLES = ['ADMIN_KOS', 'PEMILIK'];
 
@@ -31,10 +31,10 @@ export async function PATCH(req, { params }) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const rawStatus = String(body?.status || 'CONFIRMED').toUpperCase();
+    const rawStatus = String(body?.status || '').toUpperCase();
     const nextStatus =
       rawStatus === 'DITERIMA' || rawStatus === 'APPROVED' || rawStatus === 'CONFIRMED'
-        ? 'CONFIRMED'
+        ? 'APPROVED'
         : rawStatus === 'REJECTED' || rawStatus === 'DITOLAK'
           ? 'REJECTED'
           : null;
@@ -46,52 +46,23 @@ export async function PATCH(req, { params }) {
       );
     }
 
-    const existing = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        property: {
-          select: {
-            id: true,
-            ownerId: true,
-          },
-        },
-      },
+    const result = await decideBooking({
+      bookingId,
+      ownerId: session.user.id,
+      status: nextStatus,
+      rejectionReason: String(body?.rejectionReason || ''),
     });
 
-    if (!existing) {
-      return NextResponse.json(
-        { error: 'Data pemesanan tidak ditemukan.' },
-        { status: 404 }
-      );
+    if (result.error) {
+      const status = result.error.includes('wajib')
+        ? 400
+        : result.error.includes('kamar kosong')
+          ? 409
+          : 404;
+      return NextResponse.json({ error: result.error }, { status });
     }
 
-    if (existing.property?.ownerId !== session.user.id) {
-      return NextResponse.json(
-        { error: 'Anda tidak berhak memproses pemesanan properti ini.' },
-        { status: 403 }
-      );
-    }
-
-    const updated = await prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: nextStatus },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        property: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
-    });
+    const updated = result.booking;
 
     return NextResponse.json(
       {

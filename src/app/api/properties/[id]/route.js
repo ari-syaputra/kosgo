@@ -20,15 +20,7 @@ async function getOwnerSession() {
 }
 
 function buildPropertyDescription(property) {
-  const extraInfo = [
-    property.contactName ? `Pengelola: ${property.contactName}` : '',
-    property.contactPhone ? `Kontak: ${property.contactPhone}` : '',
-    Array.isArray(property.facilities) && property.facilities.length
-      ? `Fasilitas Umum: ${property.facilities.join(', ')}`
-      : '',
-  ].filter(Boolean);
-
-  return [property.description?.trim(), ...extraInfo].filter(Boolean).join('\n\n') || null;
+  return property.description?.trim() || null;
 }
 
 function formatRoomItem(room) {
@@ -44,8 +36,11 @@ function formatRoomItem(room) {
   return {
     name: String(room.roomNumber || 'Tipe Kamar').trim(),
     description: details.length ? details.join(' | ') : null,
+    capacity: Number(room.capacity) || 1,
+    facilities: room.facilities,
     price,
     availableRooms,
+    images: room.images || [],
   };
 }
 
@@ -56,7 +51,11 @@ export async function PATCH(request, { params }) {
   const { id } = await params;
   const currentProperty = await db.property.findFirst({
     where: { id, ownerId: owner.userId },
-    select: { id: true, rooms: { select: { id: true } } },
+    select: {
+      id: true,
+      verificationStatus: true,
+      rooms: { select: { id: true } },
+    },
   });
   if (!currentProperty) {
     return NextResponse.json({ error: 'Data kos tidak ditemukan.' }, { status: 404 });
@@ -67,6 +66,35 @@ export async function PATCH(request, { params }) {
     input = await request.json();
   } catch {
     return NextResponse.json({ error: 'Format data tidak valid.' }, { status: 400 });
+  }
+
+  if (input?.action === 'publish') {
+    if (currentProperty.verificationStatus !== 'PENDING') {
+      return NextResponse.json(
+        { error: 'Hanya kos berstatus menunggu yang dapat diluncurkan.' },
+        { status: 409 }
+      );
+    }
+
+    try {
+      const publishedProperty = await db.property.update({
+        where: { id },
+        data: { verificationStatus: 'APPROVED', isVerified: true },
+        select: { id: true, verificationStatus: true },
+      });
+
+      revalidatePath('/');
+      revalidatePath('/dashboard/pemilik');
+      revalidatePath('/dashboard/pemilik/properti');
+      revalidatePath('/api/properties');
+      return NextResponse.json({ success: true, data: publishedProperty });
+    } catch (error) {
+      console.error('Gagal meluncurkan properti kos:', error);
+      return NextResponse.json(
+        { error: 'Kos gagal diluncurkan. Silakan coba lagi.' },
+        { status: 500 }
+      );
+    }
   }
 
   const validation = validatePropertyInput(input);
@@ -91,7 +119,9 @@ export async function PATCH(request, { params }) {
     (roomId) => !submittedRoomIds.includes(roomId)
   );
 
-  const coordinates = await getCoordinates(`${property.address}, ${property.city}`);
+  const coordinates = property.latitude !== null && property.longitude !== null
+    ? { lat: property.latitude, lon: property.longitude }
+    : await getCoordinates(`${property.address}, ${property.city}`);
   if (
     !coordinates ||
     !Number.isFinite(coordinates.lat) ||
@@ -123,6 +153,9 @@ export async function PATCH(request, { params }) {
           type: property.type,
           address: property.address,
           city: property.city,
+          contactName: property.contactName,
+          contactPhone: property.contactPhone,
+          facilities: property.facilities,
           description: buildPropertyDescription(property),
           price: Number.isFinite(minPrice) ? minPrice : 0,
           availableRooms: totalAvailableRooms,
@@ -136,6 +169,7 @@ export async function PATCH(request, { params }) {
         data: (property.images || []).map((image, index) => ({
           propertyId: id,
           url: image.url,
+            cloudinaryPublicId: image.publicId,
           sortOrder: index,
         })),
       });
@@ -147,19 +181,39 @@ export async function PATCH(request, { params }) {
       }
 
       for (const room of formattedRooms) {
+        const { images, ...roomFields } = room;
         const roomData = {
-          name: room.name,
-          description: room.description,
-          price: room.price,
-          availableRooms: room.availableRooms,
+          ...roomFields,
         };
 
         if (room.id) {
           await transaction.room.update({ where: { id: room.id }, data: roomData });
+          await transaction.roomImage.deleteMany({ where: { roomId: room.id } });
+          if (images.length > 0) {
+            await transaction.roomImage.createMany({
+              data: images.map((image, index) => ({
+                roomId: room.id,
+                url: image.url,
+                cloudinaryPublicId: image.publicId,
+                sortOrder: index,
+              })),
+            });
+          }
         } else {
-          await transaction.room.create({
+          const createdRoom = await transaction.room.create({
             data: { ...roomData, propertyId: id },
+            select: { id: true },
           });
+          if (images.length > 0) {
+            await transaction.roomImage.createMany({
+              data: images.map((image, index) => ({
+                roomId: createdRoom.id,
+                url: image.url,
+                cloudinaryPublicId: image.publicId,
+                sortOrder: index,
+              })),
+            });
+          }
         }
       }
     });

@@ -33,8 +33,11 @@ function formatRoomsForPrisma(rooms) {
     return {
       name: String(room.roomNumber || 'Tipe Kamar').trim(),
       description: details.length ? details.join(' | ') : null,
+      capacity: Number(room.capacity) || 1,
+      facilities: room.facilities,
       price,
       availableRooms,
+      images: room.images || [],
     };
   });
 }
@@ -61,7 +64,7 @@ export async function GET(request) {
       where,
       orderBy: { createdAt: 'desc' },
       include: {
-        rooms: true,
+        rooms: { include: { images: { orderBy: { sortOrder: 'asc' } } } },
         images: { orderBy: { sortOrder: 'asc' } },
       },
     });
@@ -124,19 +127,16 @@ export async function POST(request) {
   }
 
   const property = validation.data;
-  const coordinates = await getCoordinates(`${property.address}, ${property.city}`);
-  if (
-    !coordinates ||
-    !Number.isFinite(coordinates.lat) ||
-    !Number.isFinite(coordinates.lon) ||
-    Math.abs(coordinates.lat) > 90 ||
-    Math.abs(coordinates.lon) > 180
-  ) {
-    return NextResponse.json(
-      { error: 'Alamat tidak dapat ditemukan. Periksa alamat dan kota.' },
-      { status: 422 }
-    );
-  }
+  const coordinates = property.latitude !== null && property.longitude !== null
+    ? { lat: property.latitude, lon: property.longitude }
+    : await getCoordinates(`${property.address}, ${property.city}`);
+  const hasValidCoordinates = Boolean(
+    coordinates &&
+    Number.isFinite(coordinates.lat) &&
+    Number.isFinite(coordinates.lon) &&
+    Math.abs(coordinates.lat) <= 90 &&
+    Math.abs(coordinates.lon) <= 180
+  );
 
   const formattedRooms = formatRoomsForPrisma(property.rooms || []);
   const totalAvailableRooms = formattedRooms.reduce((sum, r) => sum + r.availableRooms, 0);
@@ -152,21 +152,34 @@ export async function POST(request) {
         type: property.type,
         address: property.address,
         city: property.city,
+        contactName: property.contactName,
+        contactPhone: property.contactPhone,
+        facilities: property.facilities,
         description: buildPropertyDescription(property),
         price: Number.isFinite(minPrice) ? minPrice : 0,
         availableRooms: totalAvailableRooms,
-        latitude: coordinates.lat,
-        longitude: coordinates.lon,
+        latitude: hasValidCoordinates ? coordinates.lat : null,
+        longitude: hasValidCoordinates ? coordinates.lon : null,
         verificationStatus: 'APPROVED',
         isVerified: true,
         images: {
           create: (property.images || []).map((image, index) => ({
             url: image.url,
+            cloudinaryPublicId: image.publicId,
             sortOrder: index,
           })),
         },
         rooms: {
-          create: formattedRooms,
+          create: formattedRooms.map(({ images, ...room }) => ({
+            ...room,
+            images: {
+              create: images.map((image, index) => ({
+                url: image.url,
+                cloudinaryPublicId: image.publicId,
+                sortOrder: index,
+              })),
+            },
+          })),
         },
       },
       select: { id: true, title: true, verificationStatus: true, isVerified: true },

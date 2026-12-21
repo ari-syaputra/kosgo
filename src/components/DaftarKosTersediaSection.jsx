@@ -89,6 +89,7 @@ export default function DaftarKosTersediaSection({
               price={item.price}
               availableRooms={item.availableRooms}
               photos={photos}
+              distanceKm={item.distanceKm}
               ctaHref={ctaHref}
               ctaLabel={isOwner ? 'Kelola' : 'Pesan'}
               onOpenGallery={onOpenGallery}

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "KosGo - Platform Pencarian Kos Dekat Kampus & Kantor",
+  title: "KosGo",
   description: "Cari kos terdekat dengan perhitungan jarak presisi dan rute peta interaktif.",
 };
 

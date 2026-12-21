@@ -5,6 +5,11 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import KostCard from './KostCard';
 import {
+  readUserLocation,
+  sortByDistance,
+  USER_LOCATION_EVENT,
+} from '@/lib/user-location';
+import {
   SearchX,
   RotateCcw,
   Calendar,
@@ -49,10 +54,14 @@ function mapPropertyToCardItem(property) {
     category: rawType.toLowerCase(),
     views: Number(property.views ?? 0),
     image: firstImage,
+    latitude: property.latitude == null ? null : Number(property.latitude),
+    longitude: property.longitude == null ? null : Number(property.longitude),
   };
 }
 
-export default function DaftarKostSection({ initialProperties = null }) {
+export default function DaftarKostSection({
+  initialProperties = null,
+}) {
   const { data: session, status } = useSession();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -66,6 +75,7 @@ export default function DaftarKostSection({ initialProperties = null }) {
   const [showAll, setShowAll] = useState(false);
   const [fetchedProperties, setFetchedProperties] = useState([]);
   const [isLoadingFetch, setIsLoadingFetch] = useState(initialProperties === null);
+  const [userLocation, setUserLocation] = useState(null);
 
   useEffect(() => {
     if (initialProperties !== null) return;
@@ -102,8 +112,9 @@ export default function DaftarKostSection({ initialProperties = null }) {
   const userRole = session?.user?.role;
   const isOwnerOrAdmin = OWNER_ROLES.includes(userRole);
 
-  const filteredKost = isSearching
-    ? kostList.filter((item) => {
+  const filteredKost = useMemo(() => {
+    const filtered = isSearching
+      ? kostList.filter((item) => {
         const matchLocation = queryLocation
           ? item.location.toLowerCase().includes(queryLocation.toLowerCase()) ||
             item.title.toLowerCase().includes(queryLocation.toLowerCase())
@@ -116,7 +127,12 @@ export default function DaftarKostSection({ initialProperties = null }) {
 
         return matchLocation && matchType;
       })
-    : kostList;
+      : kostList;
+
+    if (!userLocation) return filtered;
+
+    return sortByDistance(filtered, userLocation);
+  }, [isSearching, kostList, queryLocation, queryType, userLocation]);
 
   const visibleKost = showAll
     ? filteredKost
@@ -127,6 +143,23 @@ export default function DaftarKostSection({ initialProperties = null }) {
     setShowAll(false);
     router.push(pathname || '/dashboard/pengguna', { scroll: false });
   };
+
+  useEffect(() => {
+    const savedLocation = readUserLocation();
+    const restoreTimer = savedLocation
+      ? window.setTimeout(() => setUserLocation(savedLocation), 0)
+      : null;
+    const handleLocationChange = (event) => {
+      setUserLocation(event.detail);
+      setShowAll(false);
+    };
+
+    window.addEventListener(USER_LOCATION_EVENT, handleLocationChange);
+    return () => {
+      if (restoreTimer) window.clearTimeout(restoreTimer);
+      window.removeEventListener(USER_LOCATION_EVENT, handleLocationChange);
+    };
+  }, []);
 
   const handleCardClick = (item) => {
     const query = queryDate ? `?date=${encodeURIComponent(queryDate)}` : '';
@@ -205,6 +238,20 @@ export default function DaftarKostSection({ initialProperties = null }) {
             </p>
           </div>
         )}
+
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-h-5">
+            {userLocation ? (
+              <p className="text-xs font-medium text-emerald-800">
+                Hasil diurutkan dari kos terdekat. Lokasi Anda hanya digunakan di perangkat ini.
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Perbarui lokasi dari navbar untuk mengurutkan rekomendasi berdasarkan jarak.
+              </p>
+            )}
+          </div>
+        </div>
 
         {isLoadingFetch ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5 lg:gap-6">

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   CalendarCheck,
   MapPin,
@@ -10,6 +11,7 @@ import {
   Ban,
   ArrowRight,
   Search,
+  DoorOpen,
 } from 'lucide-react';
 
 const STATUS_CONFIG = {
@@ -108,10 +110,17 @@ export default function RiwayatBookingClient({ initialBookings = [] }) {
         <div className="space-y-4">
           {bookings.map((item) => {
             const prop = item.property || {};
+            const roomPhotos = Array.isArray(item.roomImages) && item.roomImages.length
+              ? item.roomImages.filter(Boolean)
+              : Array.isArray(item.room?.images)
+                ? item.room.images.map((image) => image.url).filter(Boolean)
+                : [];
             const imgUrl =
-              Array.isArray(prop.images) && prop.images[0]?.url
+              roomPhotos[0] || (Array.isArray(prop.images) && prop.images[0]?.url
                 ? prop.images[0].url
-                : '/images/kos1.png';
+                : '/images/kos1.png');
+            const roomName = item.roomName || item.room?.name || '';
+            const roomAvailability = item.room?.availableRooms ?? item.availableRoomsAtBooking;
             const normalizedStatus = String(item.status || 'PENDING').toUpperCase();
             const statusInfo = STATUS_CONFIG[normalizedStatus] || STATUS_CONFIG.PENDING;
             const StatusIcon = statusInfo.icon;
@@ -122,9 +131,12 @@ export default function RiwayatBookingClient({ initialBookings = [] }) {
                 className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row gap-5 items-start md:items-center justify-between"
               >
                 <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center min-w-0 flex-1">
-                  <img
+                  <Image
                     src={imgUrl}
                     alt={prop.title || 'Properti Kos'}
+                    width={448}
+                    height={320}
+                    sizes="(max-width: 640px) 100vw, 112px"
                     className="w-full sm:w-28 h-40 sm:h-24 rounded-2xl object-cover border border-slate-200 shrink-0"
                   />
 
@@ -152,6 +164,42 @@ export default function RiwayatBookingClient({ initialBookings = [] }) {
                       </span>
                     </p>
 
+                    {roomName && (
+                      <div className="pt-1 space-y-1">
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                            <DoorOpen className="h-3.5 w-3.5 text-emerald-700" />
+                            {roomName}
+                          </span>
+                          <span className="font-semibold text-emerald-700">
+                            Rp {formatRupiah(item.roomPrice ?? prop.price)} / bulan
+                          </span>
+                        </p>
+                        {roomAvailability !== null && roomAvailability !== undefined && (
+                          <p className="text-[11px] text-slate-500">
+                            {item.room?.availableRooms !== undefined
+                              ? `Tersedia saat ini: ${roomAvailability} kamar`
+                              : `Tersedia saat dipesan: ${roomAvailability} kamar`}
+                          </p>
+                        )}
+                        {roomPhotos.length > 1 && (
+                          <div className="flex gap-2 overflow-x-auto pt-1">
+                            {roomPhotos.map((image, index) => (
+                              <Image
+                                key={`${image}-${index}`}
+                                src={image}
+                                alt={`Foto ${roomName} ${index + 1}`}
+                                width={64}
+                                height={48}
+                                sizes="64px"
+                                className="h-12 w-16 shrink-0 rounded-md border border-slate-200 object-cover"
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-1 text-xs text-slate-600">
                       <span>
                         Tanggal Masuk:{' '}
@@ -162,7 +210,7 @@ export default function RiwayatBookingClient({ initialBookings = [] }) {
                       <span>
                         Harga:{' '}
                         <strong className="text-[#00a79d]">
-                          Rp {formatRupiah(prop.price)} / bulan
+                          Rp {formatRupiah(item.roomPrice ?? prop.price)} / bulan
                         </strong>
                       </span>
                     </div>

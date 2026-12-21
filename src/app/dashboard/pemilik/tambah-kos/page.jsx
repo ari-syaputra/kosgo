@@ -1,6 +1,4 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
 import PropertyForm from '@/components/pemilik/PropertyForm';
 import { auth } from '@/lib/auth';
 
@@ -19,17 +17,9 @@ export default async function TambahKosPage() {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6 pb-8">
+    <div className="w-full max-w-7xl mx-auto space-y-6 pb-8">
       <div>
-        <Link
-          href="/dashboard/pemilik"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-[#008e85] hover:underline"
-        >
-          <ChevronLeft className="h-4 w-4 shrink-0" />
-          <span>Kembali ke dashboard</span>
-        </Link>
-
-        <header className="mt-3">
+        <header>
           <p className="text-xs font-bold uppercase tracking-wider text-[#008e85]">
             Properti baru
           </p>

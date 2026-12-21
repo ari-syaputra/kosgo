@@ -71,7 +71,9 @@ export default async function PenggunaDashboardPage({ searchParams }) {
     <div className="flex flex-col min-h-screen bg-white text-slate-800">
       <PenggunaNavbar user={dbUser} />
       <HeroSection />
-      <DaftarKostSection initialProperties={serializedProperties} />
+      <DaftarKostSection
+        initialProperties={serializedProperties}
+      />
       {!isSearching && <PopularLinks />}
     </div>
   );

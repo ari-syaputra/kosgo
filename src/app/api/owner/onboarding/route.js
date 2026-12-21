@@ -49,6 +49,10 @@ export async function POST(request) {
     const city = typeof body?.city === "string" ? body.city.trim() : "";
     const description = typeof body?.description === "string" ? body.description.trim() : "";
     const mapsLink = typeof body?.mapsLink === "string" ? body.mapsLink.trim() : "";
+    const hasLatitude = body?.latitude !== undefined && body?.latitude !== null && body?.latitude !== "";
+    const hasLongitude = body?.longitude !== undefined && body?.longitude !== null && body?.longitude !== "";
+    const latitude = hasLatitude ? Number(body.latitude) : null;
+    const longitude = hasLongitude ? Number(body.longitude) : null;
     const price = Number(body?.price);
     const availableRooms = Number(body?.availableRooms);
 
@@ -65,6 +69,17 @@ export async function POST(request) {
     ) {
       return NextResponse.json(
         { error: "Nama, jenis, kota, dan alamat kost wajib diisi dengan benar." },
+        { status: 400 },
+      );
+    }
+
+    if (
+      hasLatitude !== hasLongitude ||
+      (hasLatitude && (!Number.isFinite(latitude) || Math.abs(latitude) > 90)) ||
+      (hasLongitude && (!Number.isFinite(longitude) || Math.abs(longitude) > 180))
+    ) {
+      return NextResponse.json(
+        { error: "Titik lokasi pada peta tidak valid." },
         { status: 400 },
       );
     }
@@ -101,6 +116,8 @@ export async function POST(request) {
           city,
           description: description || null,
           mapsLink: mapsLink || null,
+          latitude,
+          longitude,
           price,
           availableRooms,
           verificationStatus: "PENDING",

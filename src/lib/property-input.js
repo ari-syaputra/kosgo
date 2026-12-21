@@ -84,6 +84,18 @@ export function validatePropertyInput(input) {
     return { error: 'Pilihan fasilitas umum tidak valid.' };
   }
 
+  const hasLatitude = input.latitude !== undefined && input.latitude !== null && input.latitude !== '';
+  const hasLongitude = input.longitude !== undefined && input.longitude !== null && input.longitude !== '';
+  const latitude = hasLatitude ? Number(input.latitude) : null;
+  const longitude = hasLongitude ? Number(input.longitude) : null;
+  if (
+    hasLatitude !== hasLongitude ||
+    (hasLatitude && (!Number.isFinite(latitude) || Math.abs(latitude) > 90)) ||
+    (hasLongitude && (!Number.isFinite(longitude) || Math.abs(longitude) > 180))
+  ) {
+    return { error: 'Titik lokasi pada peta tidak valid.' };
+  }
+
   if (
     !cloudName ||
     !Array.isArray(input.images) ||
@@ -115,6 +127,7 @@ export function validatePropertyInput(input) {
     const capacity = Number(room.capacity);
     const availableCount = Number(room.availableCount);
     const facilities = room.facilities;
+    const images = room.images === undefined ? [] : room.images;
 
     if (!isText(name, 191) || roomNames.has(name.toLowerCase())) {
       return { error: 'Nama tipe kamar wajib diisi dan tidak boleh duplikat.' };
@@ -134,6 +147,14 @@ export function validatePropertyInput(input) {
     ) {
       return { error: `Fasilitas kamar "${name}" tidak valid.` };
     }
+    if (
+      !Array.isArray(images) ||
+      images.length > 6 ||
+      images.some((image) => !isCloudinaryImage(image, cloudName)) ||
+      new Set(images.map((image) => image.publicId)).size !== images.length
+    ) {
+      return { error: `Foto kamar "${name}" tidak valid. Maksimal 6 foto.` };
+    }
 
     roomNames.add(name.toLowerCase());
     rooms.push({
@@ -143,6 +164,7 @@ export function validatePropertyInput(input) {
       capacity,
       availableCount,
       facilities: [...new Set(facilities)],
+      images,
     });
   }
 
@@ -157,6 +179,8 @@ export function validatePropertyInput(input) {
       description: input.description.trim(),
       facilities: [...new Set(input.facilities)],
       images: input.images,
+      latitude,
+      longitude,
       rooms,
     },
   };

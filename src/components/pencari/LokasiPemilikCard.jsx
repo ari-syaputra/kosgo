@@ -53,6 +53,15 @@ export default function LokasiPemilikCard({ kost, senderName }) {
   const waMessage = encodeURIComponent(
     `Halo ${ownerName}, saya ${senderName || 'calon penyewa'} ingin menanyakan informasi dan ketersediaan kamar di *${kostTitle}* (${kostLocation}).`
   );
+  const trackContact = () => {
+    if (!kost.id) return;
+    fetch(`/api/properties/${encodeURIComponent(kost.id)}/interactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'CONTACT_OWNER' }),
+      keepalive: true,
+    }).catch(() => {});
+  };
 
   return (
     <div className="h-full flex flex-col gap-5">
@@ -113,6 +122,7 @@ export default function LokasiPemilikCard({ kost, senderName }) {
         {ownerWaDigits ? (
           <a
             href={`https://wa.me/${ownerWaDigits}?text=${waMessage}`}
+            onClick={trackContact}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"

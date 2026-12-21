@@ -12,6 +12,7 @@ export default function UnitSelectionSection({
   properties = [],
   entryDate = '',
   isFilteredSearch = false,
+  userLocation = null,
 }) {
   const [galleryModal, setGalleryModal] = useState(null);
 
@@ -26,6 +27,8 @@ export default function UnitSelectionSection({
       id="pilihan-unit"
       className="py-14 sm:py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12"
     >
+      
+
       {isFilteredSearch && properties.length === 0 ? (
         <div className="rounded-3xl border border-emerald-100 bg-emerald-50/60 px-5 py-12 text-center sm:px-8">
           <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">Kost belum ditemukan</h2>
@@ -41,18 +44,31 @@ export default function UnitSelectionSection({
         </div>
       ) : (
         <>
-      {/* Bagian Atas: 4 Card Rekomendasi */}
-      <RekomendasiKategoriSection
-        properties={properties}
-        onOpenGallery={setGalleryModal}
-      />
-
-      {/* Bagian Bawah: Daftar Kos Tersedia */}
-      <DaftarKosTersediaSection
-        properties={properties}
-        entryDate={entryDate}
-        onOpenGallery={setGalleryModal}
-      />
+          {userLocation ? (
+            <>
+              <DaftarKosTersediaSection
+                properties={properties}
+                entryDate={entryDate}
+                onOpenGallery={setGalleryModal}
+              />
+              <RekomendasiKategoriSection
+                properties={properties}
+                onOpenGallery={setGalleryModal}
+              />
+            </>
+          ) : (
+            <>
+              <RekomendasiKategoriSection
+                properties={properties}
+                onOpenGallery={setGalleryModal}
+              />
+              <DaftarKosTersediaSection
+                properties={properties}
+                entryDate={entryDate}
+                onOpenGallery={setGalleryModal}
+              />
+            </>
+          )}
         </>
       )}
 
@@ -84,7 +100,7 @@ export default function UnitSelectionSection({
               {galleryModal.photos.map((src, idx) => (
                 <div
                   key={`${src}-${idx}`}
-                  className="rounded-2xl overflow-hidden border border-slate-200 aspect-[4/3] bg-slate-100"
+                  className="rounded-2xl overflow-hidden border border-slate-200 aspect-4/3 bg-slate-100"
                 >
                   <img
                     src={src}

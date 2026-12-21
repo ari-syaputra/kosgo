@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo } from 'react';
+import Image from 'next/image';
 import {
   Calendar,
   User,
@@ -62,6 +63,7 @@ export default function FormPemesananCard({
   onNameChange,
 }) {
   const kostTitle = kost?.title || kost?.name || 'Kos';
+  const rooms = Array.isArray(kost?.rooms) ? kost.rooms : [];
 
   const validDefaultDate = parseIsoDate(defaultDate) ? defaultDate : '';
   const initialDate = parseIsoDate(validDefaultDate) || new Date();
@@ -81,9 +83,16 @@ export default function FormPemesananCard({
   const [bookingSuccess, setBookingSuccess] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
   const [bookingError, setBookingError] = useState('');
+  const [selectedRoomId, setSelectedRoomId] = useState(
+    () => rooms.find((room) => Number(room.availableRooms) > 0)?.id || ''
+  );
 
   const pickerRef = useRef(null);
   const effectiveFullName = form.fullName || sessionName || '';
+  const selectedRoom = rooms.find((room) => room.id === selectedRoomId) || null;
+  const hasAvailableRoom = rooms.length
+    ? rooms.some((room) => Number(room.availableRooms) > 0)
+    : !roomStatus?.isFull;
 
   const todayIso = useMemo(() => {
     const now = new Date();
@@ -138,8 +147,13 @@ export default function FormPemesananCard({
     setBookingSuccess(null);
     setSuccessToast(null);
 
-    if (roomStatus?.isFull) {
+    if (!hasAvailableRoom) {
       setBookingError('Kamar pada kos ini sudah penuh dan tidak dapat dipesan.');
+      return;
+    }
+
+    if (rooms.length > 0 && !selectedRoom) {
+      setBookingError('Pilih tipe kamar yang tersedia terlebih dahulu.');
       return;
     }
 
@@ -159,6 +173,7 @@ export default function FormPemesananCard({
         body: JSON.stringify({
           propertyId: kost.id,
           kostId: kost.id,
+          roomId: selectedRoom?.id || '',
           startDate: form.checkInDate,
           checkInDate: form.checkInDate,
           fullName: finalName,
@@ -179,9 +194,13 @@ export default function FormPemesananCard({
         code:
           payload.id ||
           payload.bookingId ||
-          `BKG-${Date.now().toString().slice(-6)}`,
+          'PENDING',
         kostTitle,
         fullName: finalName,
+        roomName: selectedRoom?.name || '',
+        roomPrice: selectedRoom?.price || kost.price,
+        roomImages: selectedRoom?.images || [],
+        availableRoomsAtBooking: selectedRoom?.availableRooms ?? null,
         checkInDate: form.checkInDate,
         durationMonths: form.durationMonths,
       });
@@ -225,6 +244,89 @@ export default function FormPemesananCard({
         </span>
       </div>
 
+      {rooms.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Pilih tipe kamar</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Pilih kamar yang tersedia. Harga dan stok mengikuti tipe kamar.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {rooms.map((room) => {
+              const availableCount = Number(room.availableRooms || 0);
+              const isSelected = selectedRoomId === room.id;
+              const coverImage = room.images?.[0] || '/images/kos1.png';
+
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  disabled={availableCount <= 0}
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedRoomId(room.id)}
+                  className={`overflow-hidden rounded-xl border text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isSelected
+                      ? 'border-[#00a79d] ring-2 ring-[#00a79d]/20'
+                      : 'border-slate-200 hover:border-emerald-400'
+                  }`}
+                >
+                  <div className="relative aspect-video bg-slate-100">
+                    <Image
+                      src={coverImage}
+                      alt={`Foto ${room.name}`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 50vw"
+                      className="object-cover"
+                    />
+                    <span className={`absolute left-2 top-2 rounded-md px-2 py-1 text-[11px] font-bold ${
+                      availableCount > 0
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-slate-800/85 text-white'
+                    }`}>
+                      {availableCount > 0 ? `Tersedia ${availableCount}` : 'Penuh'}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-sm text-slate-900">{room.name}</span>
+                      <span className="shrink-0 text-xs font-bold text-emerald-700">
+                        Rp {Number(room.price || 0).toLocaleString('id-ID')}/bln
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      Kapasitas {Number(room.capacity || 1)} orang
+                      {room.facilities?.length ? ` · ${room.facilities.join(', ')}` : ''}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {selectedRoom?.images?.length > 1 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700">Foto kamar {selectedRoom.name}</p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {selectedRoom.images.map((image, index) => (
+                  <div
+                    key={`${image}-${index}`}
+                    className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg bg-slate-100"
+                  >
+                    <Image
+                      src={image}
+                      alt={`Foto ${selectedRoom.name} ${index + 1}`}
+                      fill
+                      sizes="112px"
+                      className="object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {bookingError && (
         <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-600 text-xs font-medium">
           {bookingError}
@@ -254,7 +356,7 @@ export default function FormPemesananCard({
         />
       )}
 
-      {roomStatus?.isFull ? (
+      {!hasAvailableRoom ? (
         <div className="p-6 rounded-2xl bg-red-50/70 border border-red-200 text-center space-y-1.5">
           <p className="text-sm font-bold text-red-700">Kamar Sudah Penuh</p>
           <p className="text-xs text-red-600">
@@ -461,7 +563,7 @@ export default function FormPemesananCard({
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
-              disabled={isSubmitting || roomStatus?.isFull}
+              disabled={isSubmitting || !hasAvailableRoom}
               className="w-full sm:w-auto sm:min-w-[260px] py-3.5 px-8 rounded-2xl bg-[#00a79d] hover:bg-[#008f86] disabled:bg-slate-300 text-white text-sm font-bold shadow-md transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />

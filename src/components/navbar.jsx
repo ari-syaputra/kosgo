@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import LocationRefreshButton from '@/components/LocationRefreshButton';
 import {
   Menu,
   User,
@@ -102,7 +103,7 @@ export default function Navbar() {
             aria-label="Navigasi utama"
             aria-hidden={!isScrolled}
             className={`flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-500 ease-out ${
-              isScrolled ? 'mr-1 max-w-[48rem] opacity-100 sm:mr-2' : 'pointer-events-none mr-0 max-w-0 opacity-0'
+              isScrolled ? 'mr-1 max-w-3xl opacity-100 sm:mr-2' : 'pointer-events-none mr-0 max-w-0 opacity-0'
             }`}
           >
             {navLinks.map(({ label, href, compact }) => (
@@ -118,6 +119,8 @@ export default function Navbar() {
               </Link>
             ))}
           </nav>
+
+          {pathname === '/' && <LocationRefreshButton compact />}
 
           {status === 'authenticated' && (
             <Link

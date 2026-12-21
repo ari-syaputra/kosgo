@@ -19,16 +19,48 @@ KosGo adalah aplikasi pencarian dan pengelolaan kost berbasis Next.js App Router
 
 ## Getting Started
 
-First, run the development server:
+### Setup lokal (MySQL)
+
+1. Buat database MySQL kosong, misalnya `db_kosgo`.
+2. Pastikan `.env.local` berisi `DATABASE_URL` untuk database lokal, serta nilai lokal untuk layanan yang digunakan aplikasi. Jangan commit file environment.
+3. Install dependency dan siapkan Prisma Client:
+
+	```bash
+	npm ci
+	npx prisma generate
+	```
+
+4. Untuk database lokal yang masih kosong, buat tabel dari skema aktif:
+
+	```bash
+	npx prisma db push
+	```
+
+	Jangan jalankan perintah ini pada database yang berisi data tanpa backup dan pemeriksaan perubahan terlebih dahulu.
+
+5. Isi data contoh untuk mencoba alur pencari dan admin kos:
+
+	```bash
+	npm run db:seed
+	```
+
+	Akun pencari: `pencari.demo@kosgo.local` / `KosGo2026Demo!`
+	Akun admin kos: `pemilik.demo@kosgo.local` / `KosGo2026Demo!`
+
+	Seeder hanya untuk development, aman dijalankan ulang, dan dapat dikustomisasi dengan `KOSGO_DEMO_SEEKER_EMAIL`, `KOSGO_DEMO_OWNER_EMAIL`, `KOSGO_DEMO_PASSWORD`, serta `KOSGO_DEMO_OWNER_PHONE`.
+
+6. Jalankan aplikasi:
+
+	```bash
+	npm run dev
+	```
+
+Riwayat migrasi di `prisma/migrations` belum selaras dengan `prisma/schema.prisma` dan migrasi terakhir menghapus beberapa tabel/kolom. Karena itu, `prisma migrate dev` atau `prisma migrate deploy` belum aman digunakan sampai riwayat migrasi direkonsiliasi.
+
+### Development server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.

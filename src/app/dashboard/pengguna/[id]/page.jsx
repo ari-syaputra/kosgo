@@ -10,7 +10,22 @@ const OWNER_ROLES = ['PEMILIK', 'ADMIN_KOS'];
 
 function formatDbPropertyForDetail(property) {
   const numericPrice = Number(property.price || 0);
-  const availableCount = Number(property.availableRooms ?? 0);
+  const rooms = Array.isArray(property.rooms)
+    ? property.rooms.map((room) => ({
+        id: room.id,
+        name: room.name || 'Tipe Kamar',
+        price: Number(room.price || 0),
+        capacity: Number(room.capacity || 1),
+        availableRooms: Number(room.availableRooms || 0),
+        facilities: Array.isArray(room.facilities) ? room.facilities : [],
+        images: Array.isArray(room.images)
+          ? room.images.map((image) => image.url).filter(Boolean)
+          : [],
+      }))
+    : [];
+  const availableCount = rooms.length
+    ? rooms.reduce((total, room) => total + room.availableRooms, 0)
+    : Number(property.availableRooms ?? 0);
   const rawType = String(property.type || 'CAMPUR').toUpperCase();
 
   const genderMap = {
@@ -41,7 +56,7 @@ function formatDbPropertyForDetail(property) {
     views: Number(property.views ?? 0),
     image: images[0] || '/images/kos1.png',
     images,
-    rooms: Array.isArray(property.rooms) ? property.rooms : [],
+    rooms,
     ownerName: property.owner?.name || 'Pengelola Kos',
     ownerPhone: property.owner?.phone || '',
     latitude: property.latitude,
@@ -69,7 +84,12 @@ export default async function DetailKostPenggunaPage({ params, searchParams }) {
     const dbProperty = await prisma.property.findUnique({
       where: { id: String(id) },
       include: {
-        rooms: true,
+        rooms: {
+          include: {
+            images: { orderBy: { sortOrder: 'asc' } },
+          },
+          orderBy: { name: 'asc' },
+        },
         images: { orderBy: { sortOrder: 'asc' } },
         owner: {
           select: {

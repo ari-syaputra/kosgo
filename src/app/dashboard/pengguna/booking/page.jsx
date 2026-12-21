@@ -59,6 +59,17 @@ export default async function PenggunaBookingPage() {
           },
         },
       },
+      room: {
+        select: {
+          id: true,
+          name: true,
+          availableRooms: true,
+          images: {
+            select: { url: true },
+            orderBy: { sortOrder: 'asc' },
+          },
+        },
+      },
     },
   });
 

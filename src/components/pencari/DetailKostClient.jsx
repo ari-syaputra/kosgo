@@ -7,6 +7,7 @@ import PenggunaNavbar from '@/components/pencari/PenggunaNavbar';
 import DetailKostCard from '@/components/pencari/DetailKostCard';
 import LokasiPemilikCard from '@/components/pencari/LokasiPemilikCard';
 import FormPemesananCard from '@/components/pencari/FormPemesananCard';
+import PropertyInteractionTracker from '@/components/analytics/PropertyInteractionTracker';
 import { ArrowLeft, XCircle, AlertTriangle, DoorOpen } from 'lucide-react';
 
 function getRoomAvailability(kost) {
@@ -157,6 +158,7 @@ export default function DetailKostClient({ kost, defaultDate = '' }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+      <PropertyInteractionTracker propertyId={normalizedKost.id} />
       <PenggunaNavbar />
 
       <main className="flex-1 pt-6 pb-16">

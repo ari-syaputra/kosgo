@@ -1,6 +1,4 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
 import PropertyForm from '@/components/pemilik/PropertyForm';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -23,6 +21,7 @@ export default async function EditKosPage({ params }) {
       images: {
         select: {
           url: true,
+          cloudinaryPublicId: true,
           sortOrder: true,
         },
         orderBy: { sortOrder: 'asc' },
@@ -34,6 +33,12 @@ export default async function EditKosPage({ params }) {
           description: true,
           price: true,
           availableRooms: true,
+          capacity: true,
+          facilities: true,
+          images: {
+            select: { url: true, cloudinaryPublicId: true, sortOrder: true },
+            orderBy: { sortOrder: 'asc' },
+          },
         },
         orderBy: { name: 'asc' },
       },
@@ -49,11 +54,14 @@ export default async function EditKosPage({ params }) {
     contactPhone: property.contactPhone || '',
     city: property.city || '',
     address: property.address,
+    latitude: property.latitude,
+    longitude: property.longitude,
+    mapsLink: property.mapsLink || '',
     description: property.description,
     facilities: property.facilities || '',
     images: (property.images || []).map((image) => ({
       url: image.url,
-      cloudinaryPublicId: image.url || 'existing-image',
+      cloudinaryPublicId: image.cloudinaryPublicId,
       sortOrder: image.sortOrder,
     })),
     rooms: (property.rooms || []).map((room) => ({
@@ -62,22 +70,15 @@ export default async function EditKosPage({ params }) {
       price: room.price?.toString() ?? '',
       capacity: '1',
       availableCount: String(room.availableRooms ?? 0),
-      facilities: [],
+      facilities: Array.isArray(room.facilities) ? room.facilities : [],
+      images: room.images || [],
     })),
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6 pb-8">
+    <div className="w-full max-w-7xl mx-auto space-y-6 pb-8">
       <div>
-        <Link
-          href="/dashboard/pemilik"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-[#008e85] hover:underline"
-        >
-          <ChevronLeft className="h-4 w-4 shrink-0" />
-          <span>Kembali ke dashboard</span>
-        </Link>
-
-        <header className="mt-3">
+        <header>
           <p className="text-xs font-bold uppercase tracking-wider text-[#008e85]">
             Kelola properti
           </p>

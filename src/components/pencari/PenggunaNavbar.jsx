@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import LocationRefreshButton from '@/components/LocationRefreshButton';
 import {
   ChevronDown,
   User,
@@ -22,6 +23,7 @@ export default function PenggunaNavbar({ user: initialUser }) {
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeHash, setActiveHash] = useState('');
   const dropdownRef = useRef(null);
 
   const user = initialUser || session?.user;
@@ -42,8 +44,14 @@ export default function PenggunaNavbar({ user: initialUser }) {
         setIsDropdownOpen(false);
       }
     };
+    const syncHash = () => setActiveHash(window.location.hash);
+    syncHash();
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('hashchange', syncHash);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('hashchange', syncHash);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -59,7 +67,7 @@ export default function PenggunaNavbar({ user: initialUser }) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+    <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-4">
         <Link href="/dashboard/pengguna" className="flex items-center gap-2.5 shrink-0">
           <img
@@ -72,15 +80,20 @@ export default function PenggunaNavbar({ user: initialUser }) {
         <nav className="hidden md:flex items-center gap-1">
           {navLinks.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isSearchLink = item.href.includes('#');
+            const isActive = isSearchLink
+              ? pathname === '/dashboard/pengguna' && activeHash === '#hasil-pencarian-kos'
+              : item.href === '/dashboard/pengguna'
+                ? pathname === item.href && !activeHash
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition-colors ${
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
                   isActive
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'text-slate-600 hover:text-emerald-600 hover:bg-slate-50'
+                    ? 'bg-[#e7f4ec] text-[#17613f]'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -91,6 +104,7 @@ export default function PenggunaNavbar({ user: initialUser }) {
         </nav>
 
         <div className="flex items-center gap-2">
+          <LocationRefreshButton compact />
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
@@ -190,12 +204,18 @@ export default function PenggunaNavbar({ user: initialUser }) {
         <div className="md:hidden border-t border-slate-100 bg-white px-4 py-3 space-y-1">
           {navLinks.map((item) => {
             const Icon = item.icon;
+            const isSearchLink = item.href.includes('#');
+            const isActive = isSearchLink
+              ? pathname === '/dashboard/pengguna' && activeHash === '#hasil-pencarian-kos'
+              : item.href === '/dashboard/pengguna'
+                ? pathname === item.href && !activeHash
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-semibold ${isActive ? 'bg-[#e7f4ec] text-[#17613f]' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'}`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{item.label}</span>
