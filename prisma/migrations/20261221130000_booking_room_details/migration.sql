@@ -6,6 +6,4 @@ ALTER TABLE `Booking`
     ADD COLUMN `availableRoomsAtBooking` INTEGER NULL,
     ADD INDEX `Booking_roomId_idx`(`roomId`);
 
-ALTER TABLE `Booking`
-    ADD CONSTRAINT `Booking_roomId_fkey`
-    FOREIGN KEY (`roomId`) REFERENCES `Room`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+-- Room relation is retained as application-level data because Room is removed in migration 20261123035930.

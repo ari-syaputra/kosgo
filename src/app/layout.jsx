@@ -1,6 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import AuthSessionProvider from "@/components/auth/AuthSessionProvider";
 import Navbar from "@/components/navbar";
+import AIChatWidget from "@/components/AIChatWidget";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -30,6 +31,7 @@ export default function RootLayout({ children }) {
         <AuthSessionProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
+          <AIChatWidget />
         </AuthSessionProvider>
       </body>
     </html>

@@ -47,6 +47,24 @@ enum RentPaymentStatus {
   PAID
 }
 
+enum MaintenanceStatus {
+  OPEN
+  TRIAGED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum AiAuditChannel {
+  WEB
+  WHATSAPP
+}
+
+enum WhatsappOtpPurpose {
+  LOGIN
+  SENSITIVE_ACTION
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -65,6 +83,10 @@ model User {
   managedTenants Tenant[]             @relation("TenantOwner")
   seekerProfile SeekerProfile?
   ownerProfile  OwnerProfile?
+  contractDocuments ContractDocument[] @relation("ContractTenant")
+  maintenanceTickets MaintenanceTicket[] @relation("TicketReporter")
+  whatsappOtps WhatsappOtp[]
+  aiAuditLogs AiAuditLog[]
 
   @@index([role, isBlocked])
 }
@@ -120,6 +142,8 @@ verificationStatus VerificationStatus @default(APPROVED)
   reports  Report[]
   interactions PropertyInteraction[]
   tenants Tenant[]
+  fees PropertyFee[]
+  contractDocuments ContractDocument[]
 
   @@index([ownerId])
   @@index([ownerId, verificationStatus])
@@ -206,6 +230,8 @@ model Tenant {
   property Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   booking  Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   payments RentPayment[]
+  contractDocuments ContractDocument[]
+  maintenanceTickets MaintenanceTicket[]
 
   @@index([ownerId, status])
   @@index([propertyId, status])
@@ -257,6 +283,112 @@ model Booking {
   @@index([propertyId])
   @@index([roomId])
   @@index([status])
+}
+
+model PropertyFee {
+  id         String   @id @default(cuid())
+  propertyId String
+  name       String
+  amount     Int
+  isOptional Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+model ContractDocument {
+  id        String   @id @default(cuid())
+  tenantId  String
+  propertyId String
+  userId    String?
+  title     String
+  content   String   @db.LongText
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user     User?     @relation("ContractTenant", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, isActive])
+  @@index([propertyId, isActive])
+}
+
+model MaintenanceTicket {
+  id          String            @id @default(cuid())
+  tenantId    String
+  reporterId  String
+  title       String
+  description String            @db.Text
+  photoUrls   Json?
+  triage      Json?
+  status      MaintenanceStatus @default(OPEN)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  reporter User   @relation("TicketReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([reporterId, createdAt])
+}
+
+model WhatsappOtp {
+  id        String              @id @default(cuid())
+  userId    String
+  phone     String
+  codeHash  String
+  purpose   WhatsappOtpPurpose
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([phone, expiresAt])
+  @@index([userId, purpose])
+}
+
+model WhatsAppWebhookEvent {
+  id          String   @id @default(cuid())
+  messageId   String   @unique
+  senderPhone String
+  intent      String?
+  payload     Json?
+  processedAt DateTime @default(now())
+
+  @@index([senderPhone, processedAt])
+}
+
+model WhatsAppConversation {
+  phone      String   @id
+  propertyId String?
+  history    Json?
+  updatedAt  DateTime @updatedAt
+  createdAt  DateTime @default(now())
+
+  @@index([propertyId])
+}
+
+model AiAuditLog {
+  id        String          @id @default(cuid())
+  userId    String?
+  channel   AiAuditChannel
+  intent    String?
+  prompt    String          @db.Text
+  toolCalls Json?
+  response  String          @db.Text
+  masked    Boolean         @default(true)
+  createdAt DateTime        @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([channel, createdAt])
 }
 
 model Report {

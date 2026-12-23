@@ -50,8 +50,10 @@ export default function LokasiPemilikCard({ kost, senderName }) {
   const ownerWaDigits = formatWaNumber(ownerWaRaw);
   const ownerName = kost.ownerName || 'Pemilik Kos';
 
+  const officialBotNumber = String(process.env.NEXT_PUBLIC_KOSGO_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+  const waTarget = officialBotNumber || ownerWaDigits;
   const waMessage = encodeURIComponent(
-    `Halo ${ownerName}, saya ${senderName || 'calon penyewa'} ingin menanyakan informasi dan ketersediaan kamar di *${kostTitle}* (${kostLocation}).`
+    `Halo ${ownerName}, saya ${senderName || 'calon penyewa'} ingin menanyakan informasi dan ketersediaan kamar di *${kostTitle}* (${kostLocation}). [ID:${kost.id}]`
   );
   const trackContact = () => {
     if (!kost.id) return;
@@ -121,7 +123,7 @@ export default function LokasiPemilikCard({ kost, senderName }) {
 
         {ownerWaDigits ? (
           <a
-            href={`https://wa.me/${ownerWaDigits}?text=${waMessage}`}
+            href={`https://wa.me/${waTarget}?text=${waMessage}`}
             onClick={trackContact}
             target="_blank"
             rel="noopener noreferrer"
